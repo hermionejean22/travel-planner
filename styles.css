@@ -207,3 +207,61 @@ select {
   .budget-summary { grid-template-columns: 1fr; }
   .expense-item { grid-template-columns: 1fr 1fr; }
 }
+
+/* ---- "Still to pay" budget tile ---- */
+.payable-stat .stat-value { color: var(--warn); }
+
+/* ---- City groups ---- */
+.city-group {
+  background: #eef2fb;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+.city-head {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.9rem 1.1rem;
+  cursor: pointer;
+  user-select: none;
+}
+.city-head:hover { background: #e6ecfa; }
+.city-title { display: flex; flex-direction: column; flex: 1; }
+.city-name { font-weight: 700; font-size: 1.05rem; }
+.city-sub { font-size: 0.8rem; color: var(--muted); }
+.city-total { font-weight: 700; font-variant-numeric: tabular-nums; }
+.city-group .chevron { transition: transform 0.2s; color: var(--muted); }
+.city-group.open .city-head .chevron { transform: rotate(90deg); }
+
+.city-body { display: none; padding: 0 0.6rem 0.6rem; flex-direction: column; gap: 0.6rem; }
+.city-group.open .city-body { display: flex; }
+.city-body .day-card { background: #fff; }
+
+/* ---- Payable-to-hostel row ---- */
+.payable-row { margin-top: 0.6rem; }
+.inline-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+.inline-label .input-wrap input { width: 110px; }
+
+/* ---- Inter-city transport leg ---- */
+.transport-leg {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  background: #fff;
+  border: 1px dashed var(--line);
+  border-radius: var(--radius);
+  padding: 0.75rem 1rem;
+}
+.transport-arrow { font-size: 1.2rem; }
+.transport-fields { flex: 1; display: flex; flex-direction: column; gap: 0.4rem; }
+.transport-route { font-size: 0.82rem; color: var(--muted); font-weight: 600; }
+.transport-inputs { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+.transport-inputs input[type="text"] { flex: 1; min-width: 150px; }
+.transport-inputs .input-wrap input { width: 110px; }

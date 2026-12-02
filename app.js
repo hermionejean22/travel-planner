@@ -9,13 +9,16 @@ const CURRENCY = "$"; // change this to use a different currency symbol
    automatically from each day's accommodation cost and cannot be
    removed. Everything else is user-customisable. */
 const ACCOMMODATION = "Accommodation";
+const TRANSPORT = "Transport"; // category inter-city transport costs are counted under
 
 let state = {
   startDate: null,     // "YYYY-MM-DD"
   endDate: null,       // "YYYY-MM-DD"
   overallBudget: 0,
   categories: ["Food", "Transport", "Activities"], // custom categories (excludes Accommodation)
-  days: [],            // [{ date, place, accomCost, expenses: [{desc, category, amount}], open }]
+  days: [],            // [{ date, city, place, accomCost, payable, expenses: [{desc, category, amount}], open }]
+  transports: {},      // { [legKey]: { mode, cost } } — legKey is the start-date of the arriving city group
+  groupsOpen: {},      // { [groupKey]: bool } — collapse state for city groups, keyed by first day's date
 };
 
 /* ---------- Persistence ---------- */
@@ -31,8 +34,10 @@ function load() {
     const parsed = JSON.parse(raw);
     if (parsed && parsed.startDate && parsed.endDate) {
       state = { ...state, ...parsed };
-      // Migration: ensure every day has a city field (added in a later version)
-      state.days = (state.days || []).map((d) => ({ city: "", ...d }));
+      // Migration: ensure new fields exist on older saved trips
+      state.days = (state.days || []).map((d) => ({ city: "", payable: "", ...d }));
+      if (!state.transports || typeof state.transports !== "object") state.transports = {};
+      if (!state.groupsOpen || typeof state.groupsOpen !== "object") state.groupsOpen = {};
       return true;
     }
   } catch (e) {
@@ -86,6 +91,17 @@ function dayTotal(day) {
   return accom + expenses;
 }
 
+function transportTotal() {
+  return Object.values(state.transports || {}).reduce(
+    (sum, t) => sum + (Number(t && t.cost) || 0),
+    0
+  );
+}
+
+function totalPayable() {
+  return state.days.reduce((sum, d) => sum + (Number(d.payable) || 0), 0);
+}
+
 function categoryTotals() {
   const totals = {};
   totals[ACCOMMODATION] = 0;
@@ -98,11 +114,16 @@ function categoryTotals() {
       totals[cat] = (totals[cat] || 0) + (Number(e.amount) || 0);
     });
   });
+
+  // Inter-city transport rolls into the Transport category (created if absent).
+  const trans = transportTotal();
+  if (trans > 0) totals[TRANSPORT] = (totals[TRANSPORT] || 0) + trans;
+
   return totals;
 }
 
 function grandTotal() {
-  return state.days.reduce((sum, d) => sum + dayTotal(d), 0);
+  return state.days.reduce((sum, d) => sum + dayTotal(d), 0) + transportTotal();
 }
 
 /* ============================================================
@@ -126,6 +147,7 @@ function renderBudget() {
   el("budget-remaining").textContent = money(remaining);
   el("budget-remaining").style.color = remaining < 0 ? "var(--bad)" : "var(--ink)";
   el("budget-percent").textContent = (budget > 0 ? Math.round(percent) : 0) + "%";
+  el("still-to-pay").textContent = money(totalPayable());
 
   const fill = el("progress-fill");
   fill.style.width = Math.min(percent, 100) + "%";
@@ -160,17 +182,27 @@ function renderBudget() {
   });
 }
 
-function renderDays() {
-  const list = el("days-list");
-  list.innerHTML = "";
-
+/* Build ordered segments: consecutive days sharing the same non-empty
+   city are one group; days with no city (or a different city from the
+   previous day) start a new segment. Order is preserved. */
+function buildSegments() {
+  const segments = [];
   state.days.forEach((day, index) => {
-    const card = document.createElement("div");
-    card.className = "day-card" + (day.open ? " open" : "");
+    const city = (day.city || "").trim();
+    const prev = segments[segments.length - 1];
+    if (prev && city && prev.city.toLowerCase() === city.toLowerCase()) {
+      prev.indices.push(index);
+    } else {
+      segments.push({ city, indices: [index] });
+    }
+  });
+  return segments;
+}
 
-    const placeText = day.place ? `Staying: ${escapeHtml(day.place)}` : "No accommodation set";
-
-    card.innerHTML = `
+function dayCardHtml(day, index) {
+  const placeText = day.place ? `Staying: ${escapeHtml(day.place)}` : "No accommodation set";
+  return `
+    <div class="day-card${day.open ? " open" : ""}">
       <div class="day-head" data-toggle="${index}">
         <span class="chevron">▶</span>
         <div class="day-title">
@@ -185,13 +217,21 @@ function renderDays() {
           <input type="text" placeholder="e.g. Prague" data-field="city" data-day="${index}" value="${escapeAttr(day.city || "")}" />
         </div>
         <div class="field-block">
-          <label>Accommodation</label>
+          <label>Accommodation (hostel / where you're staying)</label>
           <div class="accom-row">
-            <input type="text" placeholder="Where are you staying?" data-field="place" data-day="${index}" value="${escapeAttr(day.place || "")}" />
+            <input type="text" placeholder="Hostel / place name" data-field="place" data-day="${index}" value="${escapeAttr(day.place || "")}" />
             <span class="input-wrap">
               <span class="currency">${CURRENCY}</span>
               <input type="number" min="0" step="1" placeholder="Cost / night" data-field="accomCost" data-day="${index}" value="${day.accomCost ?? ""}" />
             </span>
+          </div>
+          <div class="accom-row payable-row">
+            <label class="inline-label">Of that, still payable to hostel
+              <span class="input-wrap">
+                <span class="currency">${CURRENCY}</span>
+                <input type="number" min="0" step="1" placeholder="0" data-field="payable" data-day="${index}" value="${day.payable ?? ""}" />
+              </span>
+            </label>
           </div>
         </div>
 
@@ -203,12 +243,87 @@ function renderDays() {
           </div>
         </div>
       </div>
-    `;
-    list.appendChild(card);
-    renderExpenses(card.querySelector(`[data-expense-list="${index}"]`), index, day);
+    </div>
+  `;
+}
+
+function transportLegHtml(legKey, fromCity, toCity) {
+  const leg = state.transports[legKey] || { mode: "", cost: "" };
+  return `
+    <div class="transport-leg">
+      <span class="transport-arrow">🚆</span>
+      <div class="transport-fields">
+        <span class="transport-route">${escapeHtml(fromCity)} → ${escapeHtml(toCity)}</span>
+        <div class="transport-inputs">
+          <input type="text" placeholder="Train, bus, flight…" data-transport="${escapeAttr(legKey)}" data-tfield="mode" value="${escapeAttr(leg.mode || "")}" />
+          <span class="input-wrap">
+            <span class="currency">${CURRENCY}</span>
+            <input type="number" min="0" step="1" placeholder="Cost" data-transport="${escapeAttr(legKey)}" data-tfield="cost" value="${leg.cost ?? ""}" />
+          </span>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function renderDays() {
+  const list = el("days-list");
+  list.innerHTML = "";
+
+  const segments = buildSegments();
+
+  segments.forEach((seg, segIndex) => {
+    // Transport leg between this segment and the previous one, when both have a city.
+    const prev = segments[segIndex - 1];
+    if (prev && prev.city && seg.city) {
+      const legKey = state.days[seg.indices[0]].date; // keyed by arrival day's date
+      list.insertAdjacentHTML("beforeend", transportLegHtml(legKey, prev.city, seg.city));
+    }
+
+    const daysHtml = seg.indices.map((i) => dayCardHtml(state.days[i], i)).join("");
+
+    // A multi-day city group gets a collapsible wrapper; a lone day renders bare.
+    if (seg.city && seg.indices.length > 1) {
+      const groupTotal = seg.indices.reduce((sum, i) => sum + dayTotal(state.days[i]), 0);
+      const first = state.days[seg.indices[0]];
+      const last = state.days[seg.indices[seg.indices.length - 1]];
+      const range = `${shortDate(first.date)} – ${shortDate(last.date)}`;
+      const groupKey = first.date;
+      const isOpen = state.groupsOpen[groupKey] !== false; // default open
+      const openClass = isOpen ? " open" : "";
+      list.insertAdjacentHTML(
+        "beforeend",
+        `
+        <div class="city-group${openClass}">
+          <div class="city-head" data-group="${escapeAttr(groupKey)}">
+            <span class="chevron">▶</span>
+            <div class="city-title">
+              <span class="city-name">${escapeHtml(seg.city)}</span>
+              <span class="city-sub">${seg.indices.length} nights · ${range}</span>
+            </div>
+            <span class="city-total">${money(groupTotal)}</span>
+          </div>
+          <div class="city-body">${daysHtml}</div>
+        </div>
+      `
+      );
+    } else {
+      list.insertAdjacentHTML("beforeend", daysHtml);
+    }
+  });
+
+  // Attach expense sub-lists for every day card now in the DOM.
+  state.days.forEach((day, index) => {
+    const container = list.querySelector(`[data-expense-list="${index}"]`);
+    if (container) renderExpenses(container, index, day);
   });
 
   wireDayEvents();
+}
+
+function shortDate(dateStr) {
+  const d = parseDate(dateStr);
+  return d.toLocaleDateString(undefined, { day: "numeric", month: "short" });
 }
 
 function renderExpenses(container, dayIndex, day) {
@@ -259,7 +374,7 @@ function escapeAttr(str) {
    ============================================================ */
 
 function wireDayEvents() {
-  // Toggle open/closed
+  // Toggle a day card open/closed
   document.querySelectorAll("[data-toggle]").forEach((head) => {
     head.addEventListener("click", () => {
       const i = Number(head.dataset.toggle);
@@ -269,16 +384,45 @@ function wireDayEvents() {
     });
   });
 
-  // Accommodation fields
+  // Toggle a city group open/closed
+  document.querySelectorAll("[data-group]").forEach((head) => {
+    head.addEventListener("click", () => {
+      const key = head.dataset.group;
+      state.groupsOpen[key] = state.groupsOpen[key] === false ? true : false;
+      save();
+      renderDays();
+    });
+  });
+
+  // Day fields (city, place, accomCost, payable)
+  const numericDayFields = new Set(["accomCost", "payable"]);
   document.querySelectorAll("[data-field]").forEach((input) => {
     input.addEventListener("input", () => {
       const i = Number(input.dataset.day);
       const field = input.dataset.field;
-      state.days[i][field] = field === "accomCost" ? toNum(input.value) : input.value;
+      state.days[i][field] = numericDayFields.has(field) ? toNum(input.value) : input.value;
       save();
-      // Update totals/budget live without re-rendering the field being typed in
-      renderBudget();
-      updateDayHeader(i);
+      renderBudget(); // keeps total spent + "still to pay" live
+      updateDayHeader(i); // live heading (incl. city text) without losing focus
+    });
+    // City changes affect grouping/transport legs — re-group when the user commits.
+    if (input.dataset.field === "city") {
+      input.addEventListener("change", () => renderDays());
+    }
+  });
+
+  // Inter-city transport legs
+  const numericTransportFields = new Set(["cost"]);
+  document.querySelectorAll("[data-transport]").forEach((input) => {
+    input.addEventListener("input", () => {
+      const key = input.dataset.transport;
+      const field = input.dataset.tfield;
+      if (!state.transports[key]) state.transports[key] = { mode: "", cost: "" };
+      state.transports[key][field] = numericTransportFields.has(field)
+        ? toNum(input.value)
+        : input.value;
+      save();
+      renderBudget(); // transport cost feeds the overall budget + Transport category
     });
   });
 
@@ -392,9 +536,12 @@ function generateTrip() {
     city: "",
     place: "",
     accomCost: "",
+    payable: "",
     expenses: [],
     open: false,
   }));
+  state.transports = {};
+  state.groupsOpen = {};
 
   save();
   showPlanner();
@@ -419,6 +566,8 @@ function resetTrip() {
     overallBudget: 0,
     categories: ["Food", "Transport", "Activities"],
     days: [],
+    transports: {},
+    groupsOpen: {},
   };
   el("budget-section").hidden = true;
   el("itinerary-section").hidden = true;
