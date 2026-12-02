@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Travel Planner</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="app-header">
+    <h1>✈️ Travel Planner</h1>
+    <p class="tagline">Plan your trip, track your spend.</p>
+  </header>
+
+  <main class="container">
+    <!-- STEP 1: Trip dates -->
+    <section id="setup-section" class="card">
+      <h2>When are you travelling?</h2>
+      <div class="date-row">
+        <label>
+          Start date
+          <input type="date" id="start-date" />
+        </label>
+        <label>
+          End date
+          <input type="date" id="end-date" />
+        </label>
+        <button id="generate-btn" class="btn primary">Plan my trip</button>
+      </div>
+      <p id="setup-error" class="error-text" hidden></p>
+    </section>
+
+    <!-- Budget overview -->
+    <section id="budget-section" class="card" hidden>
+      <div class="budget-header">
+        <h2>Budget</h2>
+        <label class="budget-input">
+          Overall budget
+          <span class="input-wrap">
+            <span class="currency">$</span>
+            <input type="number" id="overall-budget" min="0" step="1" placeholder="0" />
+          </span>
+        </label>
+      </div>
+
+      <div class="budget-summary">
+        <div class="stat">
+          <span class="stat-label">Total spent</span>
+          <span class="stat-value" id="total-spent">$0</span>
+        </div>
+        <div class="stat">
+          <span class="stat-label">Remaining</span>
+          <span class="stat-value" id="budget-remaining">$0</span>
+        </div>
+        <div class="stat">
+          <span class="stat-label">Budget used</span>
+          <span class="stat-value" id="budget-percent">0%</span>
+        </div>
+      </div>
+
+      <div class="progress-bar">
+        <div class="progress-fill" id="progress-fill"></div>
+      </div>
+
+      <h3>By category</h3>
+      <div id="category-breakdown" class="category-breakdown"></div>
+
+      <div class="add-category-row">
+        <input type="text" id="new-category" placeholder="Add a category (e.g. Food, Transport)" />
+        <button id="add-category-btn" class="btn">Add category</button>
+      </div>
+    </section>
+
+    <!-- Day-by-day itinerary -->
+    <section id="itinerary-section" hidden>
+      <div class="itinerary-head">
+        <h2>Your itinerary</h2>
+        <button id="reset-btn" class="btn ghost">Start over</button>
+      </div>
+      <div id="days-list"></div>
+    </section>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>
