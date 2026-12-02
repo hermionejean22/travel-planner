@@ -56,9 +56,12 @@ function parseDate(str) {
 
 function formatDayLabel(dateStr, index, city) {
   const d = parseDate(dateStr);
-  const opts = { weekday: "short", month: "short", day: "numeric" };
-  const base = `Day ${index + 1} — ${d.toLocaleDateString(undefined, opts)}`;
-  return city && city.trim() ? `${base} · ${city.trim()}` : base;
+  const weekday = d.toLocaleDateString(undefined, { weekday: "short" });
+  const dayNum = d.toLocaleDateString(undefined, { day: "numeric" });
+  const month = d.toLocaleDateString(undefined, { month: "short" });
+  // e.g. "Wed - 30 Dec" and, with a city, "Wed - 30 Dec - Prague"
+  const base = `${weekday} - ${dayNum} ${month}`;
+  return city && city.trim() ? `${base} - ${city.trim()}` : base;
 }
 
 function eachDateBetween(start, end) {
