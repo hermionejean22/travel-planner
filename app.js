@@ -59,8 +59,8 @@ function formatDayLabel(dateStr, index, city) {
   const weekday = d.toLocaleDateString(undefined, { weekday: "short" });
   const dayNum = d.toLocaleDateString(undefined, { day: "numeric" });
   const month = d.toLocaleDateString(undefined, { month: "short" });
-  // e.g. "Wed - 30 Dec" and, with a city, "Wed - 30 Dec - Prague"
-  const base = `${weekday} - ${dayNum} ${month}`;
+  // e.g. "Day 1 - Wed - 30 Dec" and, with a city, "Day 1 - Wed - 30 Dec - Prague"
+  const base = `Day ${index + 1} - ${weekday} - ${dayNum} ${month}`;
   return city && city.trim() ? `${base} - ${city.trim()}` : base;
 }
 
