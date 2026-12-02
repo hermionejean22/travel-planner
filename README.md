@@ -8,16 +8,31 @@ accommodation and expenses, and track it all against an overall budget.
 ## Features
 
 - **Trip dates** — pick a start and end date to generate one card per day.
-- **Per-day accommodation** — record where you're staying and the cost per night.
+- **City grouping** — consecutive days in the same city collapse into a
+  drop-down group; the day heading shows the city (e.g. `Day 1 Wed - 30 Dec - Prague`).
+- **Per-day accommodation** — record the hostel/place and cost per night, plus
+  how much is still **payable** (a balance due on arrival).
+- **Group quick-fill** — set a nightly cost once and apply it across all nights
+  of a city stay; individual days can still be overridden.
 - **Per-day expenses** — expand any day to add individual costs, each tagged
-  with a category.
+  with a category **and its own currency**.
+- **Inter-city transport** — between city groups, record the mode (train, bus,
+  flight…) and cost; it feeds the overall budget under Transport.
 - **Budget overview** — set an overall budget and see total spent, remaining,
-  and the percentage used (the progress bar warns as you approach and exceed
-  the limit).
-- **Category breakdown** — Accommodation is tracked automatically; add or
-  remove your own categories (Food, Transport, Activities by default).
-- **Auto-save** — your plan is stored in the browser via `localStorage`, so it
-  survives a page refresh.
+  percentage used, **already paid**, and **still to pay**. The progress bar
+  warns as you approach and exceed the limit.
+- **Category breakdown with caps** — Accommodation and Transport tracked
+  automatically; add/remove your own categories and set an optional **budget
+  cap** per category (the bar turns red when exceeded).
+- **Per-city breakdown** — a bar chart of spend by city.
+- **Multiple trips** — create, rename, switch between, and delete named trips.
+- **Currency selector + live conversion** — choose a home currency; expenses in
+  other currencies are converted using live rates from
+  [open.er-api.com](https://open.er-api.com) (cached for 12h, graceful fallback
+  when offline).
+- **Export / import** — back up all trips to a JSON file and restore them.
+- **Print / PDF** — a print-friendly view of the current trip.
+- **Auto-save** — everything is stored in the browser via `localStorage`.
 
 ## Running locally
 
@@ -31,12 +46,16 @@ cd travel-planner
 
 ## Files
 
-| File         | Purpose                        |
-| ------------ | ------------------------------ |
-| `index.html` | Page structure                 |
-| `styles.css` | Styling                        |
-| `app.js`     | State, persistence, and UI     |
+| File         | Purpose                                            |
+| ------------ | -------------------------------------------------- |
+| `index.html` | Page structure                                     |
+| `styles.css` | Styling (incl. print stylesheet)                   |
+| `app.js`     | Trips, currency/FX, budget, itinerary, and the UI  |
 
-## Configuration
+## Notes
 
-- **Currency:** change the `CURRENCY` constant at the top of `app.js`.
+- **Currency conversion** uses the free, no-key [open.er-api.com](https://open.er-api.com)
+  endpoint. It requires an internet connection; when unavailable, amounts in
+  other currencies are shown un-converted and everything else still works.
+- **Data** lives in your browser's `localStorage`. Use **Export** regularly to
+  back it up, since clearing browser data will remove it.

@@ -104,7 +104,7 @@ input:focus { outline: 2px solid rgba(59, 110, 245, 0.35); border-color: var(--a
 
 .budget-summary {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
   gap: 1rem;
   margin: 1.25rem 0 0.75rem;
 }
@@ -187,12 +187,14 @@ input:focus { outline: 2px solid rgba(59, 110, 245, 0.35); border-color: var(--a
 
 .expense-list { display: flex; flex-direction: column; gap: 0.5rem; margin-top: 0.5rem; }
 .expense-item {
-  display: grid;
-  grid-template-columns: 1.6fr 1fr auto auto;
+  display: flex;
+  flex-wrap: wrap;
   gap: 0.5rem;
   align-items: center;
 }
-.expense-item select, .expense-item input { width: 100%; }
+.expense-item > input[data-exp-field="desc"] { flex: 1 1 160px; min-width: 120px; }
+.expense-item > select[data-exp-field="category"] { flex: 0 1 130px; }
+.expense-item .cur-select { width: 72px; }
 select {
   font: inherit;
   padding: 0.55rem 0.7rem;
@@ -204,8 +206,7 @@ select {
 .muted-note { color: var(--muted); font-size: 0.85rem; }
 
 @media (max-width: 560px) {
-  .budget-summary { grid-template-columns: 1fr; }
-  .expense-item { grid-template-columns: 1fr 1fr; }
+  .budget-summary { grid-template-columns: 1fr 1fr; }
 }
 
 /* ---- "Still to pay" budget tile ---- */
@@ -265,3 +266,60 @@ select {
 .transport-inputs { display: flex; gap: 0.5rem; flex-wrap: wrap; }
 .transport-inputs input[type="text"] { flex: 1; min-width: 150px; }
 .transport-inputs .input-wrap input { width: 110px; }
+
+/* ---- Toolbar (trips, currency, data) ---- */
+.toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+.toolbar-left, .toolbar-right { display: flex; align-items: flex-end; gap: 0.5rem; flex-wrap: wrap; }
+.toolbar-field { display: flex; flex-direction: column; font-size: 0.78rem; color: var(--muted); gap: 0.3rem; }
+.toolbar-field select { min-width: 150px; }
+
+/* ---- Paid / payable tiles ---- */
+.payable-stat .stat-value { color: var(--warn); }
+#already-paid { color: var(--good); }
+
+/* ---- Category caps ---- */
+.cat-controls { display: inline-flex; align-items: center; gap: 0.5rem; }
+.cap-label { display: inline-flex; align-items: center; gap: 0.3rem; font-size: 0.72rem; color: var(--muted); }
+.cap-input { width: 70px; }
+.cat-row.over-cap .cat-amount { color: var(--bad); font-weight: 600; }
+.cat-bar-fill.over { background: var(--bad); }
+.cat-bar-fill.city { background: #7a5bd6; }
+
+/* ---- Converted-amount hint ---- */
+.converted { font-size: 0.8rem; color: var(--muted); white-space: nowrap; }
+.cur-select { padding: 0.5rem 0.3rem; border: 1px solid var(--line); border-radius: 10px; background: #fff; }
+
+/* ---- Group quick-fill ---- */
+.group-quickfill {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  padding: 0.6rem 0.75rem;
+  background: #fff;
+  border: 1px dashed var(--line);
+  border-radius: 10px;
+  margin-bottom: 0.3rem;
+}
+.group-quickfill .input-wrap input { width: 110px; }
+
+/* ---- Print ---- */
+@media print {
+  .toolbar, #setup-section, .add-category-row, .expense-add-row,
+  .group-quickfill, [data-del-exp], [data-remove-cat], .cap-label,
+  #reset-btn, #rates-note { display: none !important; }
+  body { background: #fff; }
+  .card, .day-card, .city-group, .transport-leg {
+    box-shadow: none;
+    border: 1px solid #ccc;
+  }
+  .day-body, .city-body { display: block !important; }
+  .chevron { display: none; }
+  input, select { border: none !important; background: transparent !important; -webkit-appearance: none; appearance: none; }
+}

@@ -13,6 +13,29 @@
   </header>
 
   <main class="container">
+    <!-- Trip switcher + data tools (multi-trip, export/import, print) -->
+    <section id="toolbar" class="card toolbar" hidden>
+      <div class="toolbar-left">
+        <label class="toolbar-field">
+          Trip
+          <select id="trip-select"></select>
+        </label>
+        <button id="new-trip-btn" class="btn small">+ New trip</button>
+        <button id="rename-trip-btn" class="btn small">Rename</button>
+        <button id="delete-trip-btn" class="btn small ghost">Delete</button>
+      </div>
+      <div class="toolbar-right">
+        <label class="toolbar-field">
+          Home currency
+          <select id="home-currency"></select>
+        </label>
+        <button id="export-btn" class="btn small">Export</button>
+        <button id="import-btn" class="btn small">Import</button>
+        <input type="file" id="import-file" accept="application/json" hidden />
+        <button id="print-btn" class="btn small">Print / PDF</button>
+      </div>
+    </section>
+
     <!-- STEP 1: Trip dates -->
     <section id="setup-section" class="card">
       <h2>When are you travelling?</h2>
@@ -37,7 +60,7 @@
         <label class="budget-input">
           Overall budget
           <span class="input-wrap">
-            <span class="currency">$</span>
+            <span class="currency home-currency-symbol">$</span>
             <input type="number" id="overall-budget" min="0" step="1" placeholder="0" />
           </span>
         </label>
@@ -56,6 +79,10 @@
           <span class="stat-label">Budget used</span>
           <span class="stat-value" id="budget-percent">0%</span>
         </div>
+        <div class="stat">
+          <span class="stat-label">Already paid</span>
+          <span class="stat-value" id="already-paid">$0</span>
+        </div>
         <div class="stat payable-stat">
           <span class="stat-label">Still to pay (balances due)</span>
           <span class="stat-value" id="still-to-pay">$0</span>
@@ -73,13 +100,18 @@
         <input type="text" id="new-category" placeholder="Add a category (e.g. Food, Transport)" />
         <button id="add-category-btn" class="btn">Add category</button>
       </div>
+
+      <h3>By city</h3>
+      <div id="city-breakdown" class="category-breakdown"></div>
+
+      <p id="rates-note" class="muted-note" hidden></p>
     </section>
 
     <!-- Day-by-day itinerary -->
     <section id="itinerary-section" hidden>
       <div class="itinerary-head">
         <h2>Your itinerary</h2>
-        <button id="reset-btn" class="btn ghost">Start over</button>
+        <button id="reset-btn" class="btn ghost">Clear this trip</button>
       </div>
       <div id="days-list"></div>
     </section>
