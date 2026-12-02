@@ -40,6 +40,7 @@ function blankTrip(name) {
     days: [],         // see makeDay()
     transports: {},   // { [legKey]: { mode, cost, currency } }
     groupsOpen: {},   // { [groupKey]: bool }
+    cityBreakdownOpen: true, // collapse state for the "By city" section
   };
 }
 
@@ -118,6 +119,7 @@ function migrateTrip(t) {
   if (!t.categoryCaps || typeof t.categoryCaps !== "object") t.categoryCaps = {};
   if (!t.transports || typeof t.transports !== "object") t.transports = {};
   if (!t.groupsOpen || typeof t.groupsOpen !== "object") t.groupsOpen = {};
+  if (typeof t.cityBreakdownOpen !== "boolean") t.cityBreakdownOpen = true;
   t.days = (t.days || []).map((d) => ({
     city: "", place: "", accomCost: "", payable: "", paid: false, expenses: [], open: false,
     ...d,
@@ -391,6 +393,7 @@ function renderCategoryBreakdown() {
 
     const row = document.createElement("div");
     row.className = "cat-row" + (overCap ? " over-cap" : "");
+    row.dataset.catRow = name;
     row.innerHTML = `
       <span class="cat-name">${escapeHtml(name)}</span>
       <span class="cat-amount">${money(amount)}${cap > 0 ? ` / ${money(cap)}` : ""}</span>
@@ -413,21 +416,47 @@ function renderCategoryBreakdown() {
     btn.addEventListener("click", () => removeCategory(btn.dataset.removeCat));
   });
   breakdown.querySelectorAll("[data-cap]").forEach((input) => {
+    // Update state live WITHOUT rebuilding the breakdown (which would steal
+    // focus and reset the field after each keystroke). Only the amount text
+    // and the bar for this row are refreshed in place.
     input.addEventListener("input", () => {
       const name = input.dataset.cap;
       const v = toNum(input.value);
       if (v === "" || v === 0) delete trip.categoryCaps[name];
       else trip.categoryCaps[name] = v;
       save();
-      // Light refresh: just update amounts/bars (debounced by re-render).
-      renderCategoryBreakdown();
+      updateCatRow(name);
     });
   });
 }
 
+/* Refresh a single category row's amount + bar in place (no re-render). */
+function updateCatRow(name) {
+  const row = document.querySelector(`[data-cat-row="${CSS.escape(name)}"]`);
+  if (!row) return;
+  const totals = categoryTotals();
+  const amount = totals[name] || 0;
+  const cap = Number(trip.categoryCaps[name]) || 0;
+  const overCap = cap > 0 && amount > cap;
+  const maxCat = Math.max(1, ...Object.values(totals));
+  const capPct = cap > 0 ? Math.min((amount / cap) * 100, 100) : (amount / maxCat) * 100;
+
+  row.classList.toggle("over-cap", overCap);
+  row.querySelector(".cat-amount").textContent = money(amount) + (cap > 0 ? ` / ${money(cap)}` : "");
+  const barFill = row.querySelector(".cat-bar-fill");
+  barFill.classList.toggle("over", overCap);
+  barFill.style.width = capPct + "%";
+}
+
 function renderCityBreakdown() {
-  const rows = cityTotals();
+  // Reflect collapse state on the heading + container.
+  const open = trip.cityBreakdownOpen !== false;
+  el("city-breakdown-toggle").classList.toggle("open", open);
   const container = el("city-breakdown");
+  container.hidden = !open;
+  if (!open) return;
+
+  const rows = cityTotals();
   container.innerHTML = "";
   if (rows.length === 0) {
     container.innerHTML = `<p class="muted-note">Add cities to your days to see a per-city breakdown.</p>`;
@@ -954,6 +983,13 @@ function init() {
       addCategory(el("new-category").value);
       el("new-category").value = "";
     }
+  });
+
+  // Collapse / expand the "By city" section
+  el("city-breakdown-toggle").addEventListener("click", () => {
+    trip.cityBreakdownOpen = !(trip.cityBreakdownOpen !== false);
+    save();
+    renderCityBreakdown();
   });
 
   // Toolbar: trips

@@ -323,3 +323,14 @@ select {
   .chevron { display: none; }
   input, select { border: none !important; background: transparent !important; -webkit-appearance: none; appearance: none; }
 }
+
+/* ---- Collapsible section heading (e.g. "By city") ---- */
+.collapsible-head {
+  cursor: pointer;
+  user-select: none;
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+.collapsible-head .chevron { transition: transform 0.2s; color: var(--muted); font-size: 0.8rem; }
+.collapsible-head.open .chevron { transform: rotate(90deg); }
