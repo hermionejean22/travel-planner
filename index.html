@@ -56,7 +56,9 @@
     <!-- Budget overview -->
     <section id="budget-section" class="card" hidden>
       <div class="budget-header">
-        <h2>Budget</h2>
+        <h2 id="budget-toggle" class="collapsible-head">
+          <span class="chevron">▶</span> Budget
+        </h2>
         <label class="budget-input">
           Overall budget
           <span class="input-wrap">
@@ -66,6 +68,7 @@
         </label>
       </div>
 
+      <div id="budget-body">
       <div class="budget-summary">
         <div class="stat">
           <span class="stat-label">Total spent</span>
@@ -107,6 +110,7 @@
       <div id="city-breakdown" class="category-breakdown"></div>
 
       <p id="rates-note" class="muted-note" hidden></p>
+      </div><!-- /#budget-body -->
     </section>
 
     <!-- Day-by-day itinerary -->

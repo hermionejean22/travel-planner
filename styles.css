@@ -320,6 +320,8 @@ select {
     border: 1px solid #ccc;
   }
   .day-body, .city-body { display: block !important; }
+  /* Always show collapsible sections in print, even if collapsed on screen. */
+  #budget-body[hidden], #city-breakdown[hidden] { display: block !important; }
   .chevron { display: none; }
   input, select { border: none !important; background: transparent !important; -webkit-appearance: none; appearance: none; }
 }

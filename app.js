@@ -41,6 +41,7 @@ function blankTrip(name) {
     transports: {},   // { [legKey]: { mode, cost, currency } }
     groupsOpen: {},   // { [groupKey]: bool }
     cityBreakdownOpen: true, // collapse state for the "By city" section
+    budgetOpen: true,        // collapse state for the whole Budget section body
   };
 }
 
@@ -120,6 +121,7 @@ function migrateTrip(t) {
   if (!t.transports || typeof t.transports !== "object") t.transports = {};
   if (!t.groupsOpen || typeof t.groupsOpen !== "object") t.groupsOpen = {};
   if (typeof t.cityBreakdownOpen !== "boolean") t.cityBreakdownOpen = true;
+  if (typeof t.budgetOpen !== "boolean") t.budgetOpen = true;
   t.days = (t.days || []).map((d) => ({
     city: "", place: "", accomCost: "", payable: "", paid: false, expenses: [], open: false,
     ...d,
@@ -357,6 +359,13 @@ function renderToolbar() {
 
 function renderBudget() {
   if (!trip) return;
+
+  // Collapse/expand the whole budget body.
+  const budgetOpen = trip.budgetOpen !== false;
+  el("budget-toggle").classList.toggle("open", budgetOpen);
+  el("budget-body").hidden = !budgetOpen;
+  if (!budgetOpen) return; // skip refreshing hidden contents
+
   const spent = grandTotal();
   const budget = Number(trip.overallBudget) || 0;
   const remaining = budget - spent;
@@ -985,6 +994,13 @@ function init() {
     }
   });
 
+  // Collapse / expand the whole Budget section
+  el("budget-toggle").addEventListener("click", () => {
+    trip.budgetOpen = !(trip.budgetOpen !== false);
+    save();
+    renderBudget();
+  });
+
   // Collapse / expand the "By city" section
   el("city-breakdown-toggle").addEventListener("click", () => {
     trip.cityBreakdownOpen = !(trip.cityBreakdownOpen !== false);
@@ -1018,7 +1034,18 @@ function init() {
     if (e.target.files[0]) importData(e.target.files[0]);
     e.target.value = "";
   });
-  el("print-btn").addEventListener("click", () => window.print());
+  el("print-btn").addEventListener("click", () => {
+    // Temporarily expand collapsed sections so everything prints, then restore.
+    const prevBudget = trip.budgetOpen;
+    const prevCity = trip.cityBreakdownOpen;
+    trip.budgetOpen = true;
+    trip.cityBreakdownOpen = true;
+    renderBudget();
+    window.print();
+    trip.budgetOpen = prevBudget;
+    trip.cityBreakdownOpen = prevCity;
+    renderBudget();
+  });
 
   // Load store (or create a first empty trip)
   if (!loadStore()) {
