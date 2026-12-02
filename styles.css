@@ -336,3 +336,26 @@ select {
 }
 .collapsible-head .chevron { transition: transform 0.2s; color: var(--muted); font-size: 0.8rem; }
 .collapsible-head.open .chevron { transform: rotate(90deg); }
+
+/* ---- Dark background themes ----
+   Light themes are driven purely by --bg/--card. Dark themes additionally
+   need the hardcoded white surfaces (inputs, buttons, nested cards) remapped
+   for contrast. These rules apply only when body has .theme-dark. */
+body.theme-dark .btn { background: var(--card); color: var(--ink); }
+body.theme-dark .btn.primary { background: var(--accent); color: #fff; }
+body.theme-dark .btn.ghost { background: transparent; }
+body.theme-dark input[type="date"],
+body.theme-dark input[type="number"],
+body.theme-dark input[type="text"],
+body.theme-dark select,
+body.theme-dark .cur-select { background: var(--card); color: var(--ink); }
+body.theme-dark input::placeholder { color: var(--muted); }
+body.theme-dark .day-head:hover { background: rgba(255, 255, 255, 0.04); }
+body.theme-dark .city-group { background: rgba(255, 255, 255, 0.03); }
+body.theme-dark .city-head:hover { background: rgba(255, 255, 255, 0.06); }
+body.theme-dark .city-body .day-card { background: var(--card); }
+body.theme-dark .transport-leg { background: var(--card); }
+body.theme-dark .group-quickfill { background: var(--card); }
+body.theme-dark .stat { background: rgba(255, 255, 255, 0.05); }
+/* native date/number spinner icons are dark-on-dark otherwise */
+body.theme-dark input[type="date"]::-webkit-calendar-picker-indicator { filter: invert(0.8); }

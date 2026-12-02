@@ -32,6 +32,8 @@ accommodation and expenses, and track it all against an overall budget.
   when offline).
 - **Export / import** — back up all trips to a JSON file and restore them.
 - **Print / PDF** — a print-friendly view of the current trip.
+- **Background themes** — pick from several light and dark background colours
+  (applies across all trips).
 - **Auto-save** — everything is stored in the browser via `localStorage`.
 
 ## Running locally

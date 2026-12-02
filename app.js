@@ -26,6 +26,20 @@ const CURRENCIES = {
   SEK: { symbol: "kr", name: "Swedish Krona" },
 };
 
+/* Background themes. Each sets the page --bg (and a matching --card where a
+   darker theme needs lighter cards). `dark: true` flips text colours. */
+const BG_THEMES = {
+  default: { name: "Default (light blue)", bg: "#f4f6fb", card: "#ffffff", dark: false },
+  paper:   { name: "Warm paper",           bg: "#f7f3ec", card: "#fffdf8", dark: false },
+  mint:    { name: "Mint",                 bg: "#eef6f1", card: "#ffffff", dark: false },
+  rose:    { name: "Rose",                 bg: "#fbeff2", card: "#ffffff", dark: false },
+  lavender:{ name: "Lavender",             bg: "#f1eefb", card: "#ffffff", dark: false },
+  sand:    { name: "Sand",                 bg: "#f3efe6", card: "#fffefb", dark: false },
+  slate:   { name: "Slate (dark)",         bg: "#1e2430", card: "#2a3240", dark: true },
+  midnight:{ name: "Midnight (dark)",      bg: "#14181f", card: "#1f2630", dark: true },
+};
+const DEFAULT_BG = "default";
+
 /* ---------- Store: many trips, one active ---------- */
 
 function blankTrip(name) {
@@ -148,6 +162,27 @@ function setActiveTrip(id) {
 
 function symbolFor(code) {
   return (CURRENCIES[code] && CURRENCIES[code].symbol) || code + " ";
+}
+
+/* ---------- Background theme ---------- */
+
+function applyBackground() {
+  const key = (store.bgTheme && BG_THEMES[store.bgTheme]) ? store.bgTheme : DEFAULT_BG;
+  const theme = BG_THEMES[key];
+  const root = document.documentElement;
+  root.style.setProperty("--bg", theme.bg);
+  root.style.setProperty("--card", theme.card);
+  // Dark themes need lighter text and borders for contrast.
+  if (theme.dark) {
+    root.style.setProperty("--ink", "#eef2f8");
+    root.style.setProperty("--muted", "#9aa6b6");
+    root.style.setProperty("--line", "#3a4454");
+  } else {
+    root.style.setProperty("--ink", "#1f2733");
+    root.style.setProperty("--muted", "#6b7686");
+    root.style.setProperty("--line", "#e3e8f0");
+  }
+  document.body.classList.toggle("theme-dark", !!theme.dark);
 }
 
 /* Format an amount that is ALREADY in the home currency. */
@@ -351,6 +386,13 @@ function renderToolbar() {
   const cur = el("home-currency");
   cur.innerHTML = Object.entries(CURRENCIES)
     .map(([code, c]) => `<option value="${code}" ${code === trip.homeCurrency ? "selected" : ""}>${code} — ${escapeHtml(c.name)}</option>`)
+    .join("");
+
+  // Background theme selector
+  const bg = el("bg-theme");
+  const activeBg = (store.bgTheme && BG_THEMES[store.bgTheme]) ? store.bgTheme : DEFAULT_BG;
+  bg.innerHTML = Object.entries(BG_THEMES)
+    .map(([key, t]) => `<option value="${key}" ${key === activeBg ? "selected" : ""}>${escapeHtml(t.name)}</option>`)
     .join("");
 
   // Reflect the home symbol next to the overall-budget field.
@@ -926,6 +968,7 @@ function switchToActive() {
   } else {
     hidePlanner();
   }
+  applyBackground();
   renderAll();
   ensureRates();
 }
@@ -1027,6 +1070,13 @@ function init() {
     ensureRates();
   });
 
+  // Toolbar: background theme
+  el("bg-theme").addEventListener("change", (e) => {
+    store.bgTheme = e.target.value;
+    save();
+    applyBackground();
+  });
+
   // Toolbar: data
   el("export-btn").addEventListener("click", exportData);
   el("import-btn").addEventListener("click", () => el("import-file").click());
@@ -1055,6 +1105,7 @@ function init() {
   }
   trip = store.trips[store.activeId];
 
+  applyBackground();
   renderToolbar();
   if (trip.startDate && trip.endDate && trip.days.length) {
     showPlanner();
