@@ -31,6 +31,8 @@ function load() {
     const parsed = JSON.parse(raw);
     if (parsed && parsed.startDate && parsed.endDate) {
       state = { ...state, ...parsed };
+      // Migration: ensure every day has a city field (added in a later version)
+      state.days = (state.days || []).map((d) => ({ city: "", ...d }));
       return true;
     }
   } catch (e) {
@@ -52,10 +54,11 @@ function parseDate(str) {
   return new Date(y, m - 1, d);
 }
 
-function formatDayLabel(dateStr, index) {
+function formatDayLabel(dateStr, index, city) {
   const d = parseDate(dateStr);
   const opts = { weekday: "short", month: "short", day: "numeric" };
-  return `Day ${index + 1} — ${d.toLocaleDateString(undefined, opts)}`;
+  const base = `Day ${index + 1} — ${d.toLocaleDateString(undefined, opts)}`;
+  return city && city.trim() ? `${base} · ${city.trim()}` : base;
 }
 
 function eachDateBetween(start, end) {
@@ -168,12 +171,16 @@ function renderDays() {
       <div class="day-head" data-toggle="${index}">
         <span class="chevron">▶</span>
         <div class="day-title">
-          <span class="day-date">${formatDayLabel(day.date, index)}</span>
+          <span class="day-date">${escapeHtml(formatDayLabel(day.date, index, day.city))}</span>
           <span class="day-sub">${placeText}</span>
         </div>
         <span class="day-total">${money(dayTotal(day))}</span>
       </div>
       <div class="day-body">
+        <div class="field-block">
+          <label>City</label>
+          <input type="text" placeholder="e.g. Prague" data-field="city" data-day="${index}" value="${escapeAttr(day.city || "")}" />
+        </div>
         <div class="field-block">
           <label>Accommodation</label>
           <div class="accom-row">
@@ -313,12 +320,14 @@ function wireDayEvents() {
 }
 
 function updateDayHeader(i) {
-  // Refresh the total shown in the day header and the "staying" subtitle
+  // Refresh the date heading (incl. city), the total, and the "staying" subtitle
   const head = document.querySelector(`[data-toggle="${i}"]`);
   if (!head) return;
-  head.querySelector(".day-total").textContent = money(dayTotal(state.days[i]));
+  const day = state.days[i];
+  head.querySelector(".day-date").textContent = formatDayLabel(day.date, i, day.city);
+  head.querySelector(".day-total").textContent = money(dayTotal(day));
   const sub = head.querySelector(".day-sub");
-  sub.textContent = state.days[i].place ? `Staying: ${state.days[i].place}` : "No accommodation set";
+  sub.textContent = day.place ? `Staying: ${day.place}` : "No accommodation set";
 }
 
 function toNum(v) {
@@ -377,6 +386,7 @@ function generateTrip() {
   state.endDate = end;
   state.days = dates.map((date) => ({
     date,
+    city: "",
     place: "",
     accomCost: "",
     expenses: [],
