@@ -312,8 +312,9 @@ select {
 /* ---- Print ---- */
 @media print {
   .toolbar, #setup-section, .add-category-row, .expense-add-row,
-  .group-quickfill, [data-del-exp], [data-remove-cat], .cap-label,
+  .group-quickfill, [data-del-exp], [data-del-tripexp], [data-remove-cat], .cap-label,
   #reset-btn, #rates-note { display: none !important; }
+  #trip-expenses-body[hidden] { display: block !important; }
   body { background: #fff; }
   .card, .day-card, .city-group, .transport-leg {
     box-shadow: none;

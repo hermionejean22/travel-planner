@@ -52,10 +52,12 @@ function blankTrip(name) {
     categories: ["Food", "Transport", "Activities"],
     categoryCaps: {}, // { [categoryName]: number }
     days: [],         // see makeDay()
+    tripExpenses: [], // whole-trip expenses (not tied to a day): { desc, category, amount, currency }
     transports: {},   // { [legKey]: { mode, cost, currency } }
     groupsOpen: {},   // { [groupKey]: bool }
     cityBreakdownOpen: true, // collapse state for the "By city" section
     budgetOpen: true,        // collapse state for the whole Budget section body
+    tripExpensesOpen: true,  // collapse state for the whole-trip expenses section
   };
 }
 
@@ -132,10 +134,15 @@ function migrateTrip(t) {
   if (!t.homeCurrency) t.homeCurrency = "USD";
   if (!Array.isArray(t.categories)) t.categories = ["Food", "Transport", "Activities"];
   if (!t.categoryCaps || typeof t.categoryCaps !== "object") t.categoryCaps = {};
+  if (!Array.isArray(t.tripExpenses)) t.tripExpenses = [];
+  t.tripExpenses = t.tripExpenses.map((e) => ({
+    desc: "", category: "", amount: "", currency: t.homeCurrency, ...e,
+  }));
   if (!t.transports || typeof t.transports !== "object") t.transports = {};
   if (!t.groupsOpen || typeof t.groupsOpen !== "object") t.groupsOpen = {};
   if (typeof t.cityBreakdownOpen !== "boolean") t.cityBreakdownOpen = true;
   if (typeof t.budgetOpen !== "boolean") t.budgetOpen = true;
+  if (typeof t.tripExpensesOpen !== "boolean") t.tripExpensesOpen = true;
   t.days = (t.days || []).map((d) => ({
     city: "", place: "", accomCost: "", payable: "", paid: false, expenses: [], open: false,
     ...d,
@@ -239,6 +246,7 @@ async function ensureRates() {
     setRatesNote("Offline or rate service unavailable; amounts in other currencies show un-converted.");
   }
   renderBudget();
+  renderTripExpenses();
   renderDays();
 }
 
@@ -306,6 +314,10 @@ function transportTotal() {
   );
 }
 
+function tripExpensesTotal() {
+  return (trip.tripExpenses || []).reduce((sum, e) => sum + expenseHome(e), 0);
+}
+
 function totalPayable() {
   return trip.days.reduce((sum, d) => sum + (Number(d.payable) || 0), 0);
 }
@@ -326,6 +338,12 @@ function categoryTotals() {
       const cat = e.category || "Uncategorised";
       totals[cat] = (totals[cat] || 0) + expenseHome(e);
     });
+  });
+
+  // Whole-trip expenses count toward their categories (but not toward any city).
+  (trip.tripExpenses || []).forEach((e) => {
+    const cat = e.category || "Uncategorised";
+    totals[cat] = (totals[cat] || 0) + expenseHome(e);
   });
 
   const trans = transportTotal();
@@ -358,7 +376,11 @@ function cityTotals() {
 }
 
 function grandTotal() {
-  return trip.days.reduce((sum, d) => sum + dayTotal(d), 0) + transportTotal();
+  return (
+    trip.days.reduce((sum, d) => sum + dayTotal(d), 0) +
+    transportTotal() +
+    tripExpensesTotal()
+  );
 }
 
 /* ============================================================
@@ -370,6 +392,7 @@ const el = (id) => document.getElementById(id);
 function renderAll() {
   renderToolbar();
   renderBudget();
+  renderTripExpenses();
   renderDays();
 }
 
@@ -524,6 +547,79 @@ function renderCityBreakdown() {
       <div class="cat-bar"><div class="cat-bar-fill city" style="width:${(r.amount / max) * 100}%"></div></div>
     `;
     container.appendChild(row);
+  });
+}
+
+/* ---------- Whole-trip expenses ---------- */
+
+function tripExpenseRowHtml(exp, index) {
+  const catOptions = trip.categories
+    .map((c) => `<option value="${escapeAttr(c)}" ${c === exp.category ? "selected" : ""}>${escapeHtml(c)}</option>`)
+    .join("");
+  const curOptions = Object.keys(CURRENCIES)
+    .map((code) => `<option value="${code}" ${code === (exp.currency || trip.homeCurrency) ? "selected" : ""}>${code}</option>`)
+    .join("");
+  const converted =
+    exp.currency && exp.currency !== trip.homeCurrency && exp.amount
+      ? `<span class="converted">= ${money(expenseHome(exp))}</span>`
+      : "";
+  return `
+    <div class="expense-item">
+      <input type="text" placeholder="e.g. eSIM, insurance" value="${escapeAttr(exp.desc || "")}"
+             data-tripexp-field="desc" data-tripexp="${index}" />
+      <select data-tripexp-field="category" data-tripexp="${index}">${catOptions}</select>
+      <span class="input-wrap">
+        <input type="number" min="0" step="1" placeholder="0" value="${exp.amount ?? ""}"
+               data-tripexp-field="amount" data-tripexp="${index}" style="width:80px" />
+        <select class="cur-select" data-tripexp-field="currency" data-tripexp="${index}">${curOptions}</select>
+      </span>
+      ${converted}
+      <button class="btn icon small" data-del-tripexp="${index}" title="Remove">✕</button>
+    </div>
+  `;
+}
+
+function renderTripExpenses() {
+  if (!trip) return;
+  el("trip-expenses-section").hidden = false;
+
+  const open = trip.tripExpensesOpen !== false;
+  el("trip-expenses-toggle").classList.toggle("open", open);
+  el("trip-expenses-body").hidden = !open;
+  if (!open) return;
+
+  const list = el("trip-expense-list");
+  const items = trip.tripExpenses || [];
+  list.innerHTML =
+    items.length === 0
+      ? `<p class="muted-note">No whole-trip expenses yet.</p>`
+      : items.map((e, i) => tripExpenseRowHtml(e, i)).join("");
+
+  wireTripExpenseEvents();
+}
+
+function wireTripExpenseEvents() {
+  document.querySelectorAll("[data-tripexp-field]").forEach((input) => {
+    const handler = () => {
+      const i = Number(input.dataset.tripexp);
+      const field = input.dataset.tripexpField;
+      trip.tripExpenses[i][field] = field === "amount" ? toNum(input.value) : input.value;
+      save();
+      renderBudget();
+      if (field === "currency") renderTripExpenses(); // show/hide converted hint
+    };
+    input.addEventListener("input", handler);
+    input.addEventListener("change", handler);
+  });
+
+  document.querySelectorAll("[data-del-tripexp]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const i = Number(btn.dataset.delTripexp);
+      trip.tripExpenses.splice(i, 1);
+      save();
+      renderTripExpenses();
+      renderBudget();
+    });
   });
 }
 
@@ -855,6 +951,7 @@ function addCategory(name) {
   trip.categories.push(clean);
   save();
   renderBudget();
+  renderTripExpenses();
   renderDays();
 }
 
@@ -867,8 +964,12 @@ function removeCategory(name) {
       if (e.category === name) e.category = fallback;
     });
   });
+  (trip.tripExpenses || []).forEach((e) => {
+    if (e.category === name) e.category = fallback;
+  });
   save();
   renderBudget();
+  renderTripExpenses();
   renderDays();
 }
 
@@ -904,6 +1005,7 @@ function generateTrip() {
 
 function showPlanner() {
   el("budget-section").hidden = false;
+  el("trip-expenses-section").hidden = false;
   el("itinerary-section").hidden = false;
   el("start-date").value = trip.startDate || "";
   el("end-date").value = trip.endDate || "";
@@ -912,6 +1014,7 @@ function showPlanner() {
 
 function hidePlanner() {
   el("budget-section").hidden = true;
+  el("trip-expenses-section").hidden = true;
   el("itinerary-section").hidden = true;
   el("start-date").value = "";
   el("end-date").value = "";
@@ -1051,6 +1154,20 @@ function init() {
     renderCityBreakdown();
   });
 
+  // Whole-trip expenses: collapse/expand + add
+  el("trip-expenses-toggle").addEventListener("click", () => {
+    trip.tripExpensesOpen = !(trip.tripExpensesOpen !== false);
+    save();
+    renderTripExpenses();
+  });
+  el("add-trip-expense-btn").addEventListener("click", () => {
+    const firstCat = trip.categories[0] || "Uncategorised";
+    trip.tripExpenses.push({ desc: "", category: firstCat, amount: "", currency: trip.homeCurrency });
+    trip.tripExpensesOpen = true;
+    save();
+    renderTripExpenses();
+  });
+
   // Toolbar: trips
   el("trip-select").addEventListener("change", (e) => {
     setActiveTrip(e.target.value);
@@ -1066,6 +1183,7 @@ function init() {
     save();
     renderToolbar();
     renderBudget();
+    renderTripExpenses();
     renderDays();
     ensureRates();
   });
@@ -1086,15 +1204,18 @@ function init() {
   });
   el("print-btn").addEventListener("click", () => {
     // Temporarily expand collapsed sections so everything prints, then restore.
-    const prevBudget = trip.budgetOpen;
-    const prevCity = trip.cityBreakdownOpen;
+    const prev = { b: trip.budgetOpen, c: trip.cityBreakdownOpen, t: trip.tripExpensesOpen };
     trip.budgetOpen = true;
     trip.cityBreakdownOpen = true;
+    trip.tripExpensesOpen = true;
     renderBudget();
+    renderTripExpenses();
     window.print();
-    trip.budgetOpen = prevBudget;
-    trip.cityBreakdownOpen = prevCity;
+    trip.budgetOpen = prev.b;
+    trip.cityBreakdownOpen = prev.c;
+    trip.tripExpensesOpen = prev.t;
     renderBudget();
+    renderTripExpenses();
   });
 
   // Load store (or create a first empty trip)

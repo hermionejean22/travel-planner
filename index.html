@@ -117,6 +117,20 @@
       </div><!-- /#budget-body -->
     </section>
 
+    <!-- Whole-trip expenses (not tied to any day, e.g. eSIM, insurance) -->
+    <section id="trip-expenses-section" class="card" hidden>
+      <h2 id="trip-expenses-toggle" class="collapsible-head">
+        <span class="chevron">▶</span> Whole-trip expenses
+      </h2>
+      <div id="trip-expenses-body">
+        <p class="muted-note">Costs that cover the whole trip, not a single day (e.g. eSIM, travel insurance, flights). These count toward your budget and categories, but are left out of the per-city breakdown.</p>
+        <div id="trip-expense-list" class="expense-list"></div>
+        <div class="expense-add-row">
+          <button id="add-trip-expense-btn" class="btn small">+ Add whole-trip expense</button>
+        </div>
+      </div>
+    </section>
+
     <!-- Day-by-day itinerary -->
     <section id="itinerary-section" hidden>
       <div class="itinerary-head">

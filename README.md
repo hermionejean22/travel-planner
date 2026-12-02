@@ -18,6 +18,9 @@ accommodation and expenses, and track it all against an overall budget.
   with a category **and its own currency**.
 - **Inter-city transport** — between city groups, record the mode (train, bus,
   flight…) and cost; it feeds the overall budget under Transport.
+- **Whole-trip expenses** — a separate box for costs that cover the whole trip
+  (eSIM, insurance, flights). They count toward the budget and category
+  breakdown but are excluded from the per-city breakdown.
 - **Budget overview** — set an overall budget and see total spent, remaining,
   percentage used, **already paid**, and **still to pay**. The progress bar
   warns as you approach and exceed the limit.
