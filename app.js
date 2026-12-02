@@ -273,11 +273,15 @@ function renderDays() {
   const segments = buildSegments();
 
   segments.forEach((seg, segIndex) => {
-    // Transport leg between this segment and the previous one, when both have a city.
+    // Transport leg at a segment boundary. Consecutive same-city days are one
+    // segment, so this never appears within a city. Show it whenever at least
+    // one side has a city (skip only blank → blank, which isn't a real journey).
     const prev = segments[segIndex - 1];
-    if (prev && prev.city && seg.city) {
+    if (prev && (prev.city || seg.city)) {
       const legKey = state.days[seg.indices[0]].date; // keyed by arrival day's date
-      list.insertAdjacentHTML("beforeend", transportLegHtml(legKey, prev.city, seg.city));
+      const fromLabel = prev.city || "(unplanned)";
+      const toLabel = seg.city || "(unplanned)";
+      list.insertAdjacentHTML("beforeend", transportLegHtml(legKey, fromLabel, toLabel));
     }
 
     const daysHtml = seg.indices.map((i) => dayCardHtml(state.days[i], i)).join("");
