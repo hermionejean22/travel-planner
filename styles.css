@@ -15,6 +15,10 @@
 
 * { box-sizing: border-box; }
 
+/* The HTML `hidden` attribute must always win over component display rules
+   (e.g. flex/grid), otherwise elements toggled via JS stay visible. */
+[hidden] { display: none !important; }
+
 body {
   margin: 0;
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
@@ -383,6 +387,9 @@ body.theme-dark input[type="date"]::-webkit-calendar-picker-indicator { filter: 
 .tab-btn:hover { color: var(--ink); background: var(--card); }
 .tab-btn.active { color: var(--accent); border-bottom-color: var(--accent); }
 .tab-panel { display: flex; flex-direction: column; gap: 1.25rem; }
+/* The [hidden] attribute must win over the display rule above, otherwise both
+   tab panels render at once. */
+.tab-panel[hidden] { display: none !important; }
 
 .itinerary-actions { display: flex; gap: 0.5rem; align-items: center; }
 
@@ -406,6 +413,7 @@ body.theme-dark input[type="date"]::-webkit-calendar-picker-indicator { filter: 
 
 @media print {
   .tab-bar, .todo-add-row, #new-todo, [data-del-todo], .itinerary-actions { display: none !important; }
-  .tab-panel { display: block !important; }
-  #tab-dashboard, #tab-itinerary { display: block !important; }
+  .tab-panel, .tab-panel[hidden] { display: block !important; }
+  #tab-dashboard, #tab-itinerary,
+  #tab-dashboard[hidden], #tab-itinerary[hidden] { display: block !important; }
 }
