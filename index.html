@@ -57,6 +57,29 @@
       <p id="setup-error" class="error-text" hidden></p>
     </section>
 
+    <!-- Tab bar -->
+    <nav id="tab-bar" class="tab-bar" hidden>
+      <button class="tab-btn active" data-tab="dashboard">Dashboard</button>
+      <button class="tab-btn" data-tab="itinerary">Itinerary</button>
+    </nav>
+
+    <!-- ============ DASHBOARD TAB ============ -->
+    <div id="tab-dashboard" class="tab-panel" hidden>
+
+    <!-- To-do list -->
+    <section id="todo-section" class="card" hidden>
+      <h2 id="todo-toggle" class="collapsible-head">
+        <span class="chevron">▶</span> To-do list <span id="todo-count" class="todo-count"></span>
+      </h2>
+      <div id="todo-body">
+        <div id="todo-list" class="todo-list"></div>
+        <div class="todo-add-row">
+          <input type="text" id="new-todo" placeholder="Add a task (e.g. book train, renew passport)" />
+          <button id="add-todo-btn" class="btn">Add</button>
+        </div>
+      </div>
+    </section>
+
     <!-- Budget overview -->
     <section id="budget-section" class="card" hidden>
       <div class="budget-header">
@@ -131,14 +154,21 @@
       </div>
     </section>
 
-    <!-- Day-by-day itinerary -->
+    </div><!-- /#tab-dashboard -->
+
+    <!-- ============ ITINERARY TAB ============ -->
+    <div id="tab-itinerary" class="tab-panel" hidden>
     <section id="itinerary-section" hidden>
       <div class="itinerary-head">
         <h2>Your itinerary</h2>
-        <button id="reset-btn" class="btn ghost">Clear this trip</button>
+        <div class="itinerary-actions">
+          <button id="collapse-all-btn" class="btn small">Collapse all</button>
+          <button id="reset-btn" class="btn ghost">Clear this trip</button>
+        </div>
       </div>
       <div id="days-list"></div>
     </section>
+    </div><!-- /#tab-itinerary -->
   </main>
 
   <script src="app.js"></script>

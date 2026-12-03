@@ -7,6 +7,12 @@ accommodation and expenses, and track it all against an overall budget.
 
 ## Features
 
+- **Dashboard / Itinerary tabs** — the planner is split into a **Dashboard**
+  tab (to-do list, budget, whole-trip expenses) and an **Itinerary** tab (the
+  days), so you don't scroll through everything at once. A **Collapse/Expand
+  all** button quickly folds the day list.
+- **To-do list** — a trip-level checklist (packing, bookings, confirmations)
+  with a done/total count.
 - **Trip dates** — pick a start and end date to generate one card per day.
 - **City grouping** — consecutive days in the same city collapse into a
   drop-down group; the day heading shows the city (e.g. `Day 1 Wed - 30 Dec - Prague`).

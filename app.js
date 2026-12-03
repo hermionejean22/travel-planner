@@ -52,12 +52,15 @@ function blankTrip(name) {
     categories: ["Food", "Transport", "Activities"],
     categoryCaps: {}, // { [categoryName]: number }
     days: [],         // see makeDay()
+    todos: [],        // trip-level to-do items: { text, done }
     tripExpenses: [], // whole-trip expenses (not tied to a day): { desc, category, amount, currency }
     transports: {},   // { [legKey]: { mode, cost, currency } }
     groupsOpen: {},   // { [groupKey]: bool }
     cityBreakdownOpen: true, // collapse state for the "By city" section
     budgetOpen: true,        // collapse state for the whole Budget section body
     tripExpensesOpen: true,  // collapse state for the whole-trip expenses section
+    todoOpen: true,          // collapse state for the to-do section
+    activeTab: "dashboard",  // "dashboard" | "itinerary"
   };
 }
 
@@ -134,6 +137,8 @@ function migrateTrip(t) {
   if (!t.homeCurrency) t.homeCurrency = "USD";
   if (!Array.isArray(t.categories)) t.categories = ["Food", "Transport", "Activities"];
   if (!t.categoryCaps || typeof t.categoryCaps !== "object") t.categoryCaps = {};
+  if (!Array.isArray(t.todos)) t.todos = [];
+  t.todos = t.todos.map((x) => ({ text: "", done: false, ...x }));
   if (!Array.isArray(t.tripExpenses)) t.tripExpenses = [];
   t.tripExpenses = t.tripExpenses.map((e) => ({
     desc: "", category: "", amount: "", currency: t.homeCurrency, ...e,
@@ -143,6 +148,8 @@ function migrateTrip(t) {
   if (typeof t.cityBreakdownOpen !== "boolean") t.cityBreakdownOpen = true;
   if (typeof t.budgetOpen !== "boolean") t.budgetOpen = true;
   if (typeof t.tripExpensesOpen !== "boolean") t.tripExpensesOpen = true;
+  if (typeof t.todoOpen !== "boolean") t.todoOpen = true;
+  if (t.activeTab !== "dashboard" && t.activeTab !== "itinerary") t.activeTab = "dashboard";
   t.days = (t.days || []).map((d) => ({
     city: "", place: "", accomCost: "", payable: "", paid: false, expenses: [], open: false,
     ...d,
@@ -391,9 +398,30 @@ const el = (id) => document.getElementById(id);
 
 function renderAll() {
   renderToolbar();
+  renderTabs();
+  renderTodos();
   renderBudget();
   renderTripExpenses();
   renderDays();
+}
+
+/* ---------- Tabs ---------- */
+
+function renderTabs() {
+  if (!trip) return;
+  el("tab-bar").hidden = false;
+  const active = trip.activeTab === "itinerary" ? "itinerary" : "dashboard";
+  document.querySelectorAll(".tab-btn").forEach((b) => {
+    b.classList.toggle("active", b.dataset.tab === active);
+  });
+  el("tab-dashboard").hidden = active !== "dashboard";
+  el("tab-itinerary").hidden = active !== "itinerary";
+}
+
+function setTab(tab) {
+  trip.activeTab = tab === "itinerary" ? "itinerary" : "dashboard";
+  save();
+  renderTabs();
 }
 
 function renderToolbar() {
@@ -623,6 +651,69 @@ function wireTripExpenseEvents() {
   });
 }
 
+/* ---------- To-do list (trip-level) ---------- */
+
+function renderTodos() {
+  if (!trip) return;
+  el("todo-section").hidden = false;
+
+  const items = trip.todos || [];
+  const done = items.filter((t) => t.done).length;
+  el("todo-count").textContent = items.length ? `${done} of ${items.length} done` : "";
+
+  const open = trip.todoOpen !== false;
+  el("todo-toggle").classList.toggle("open", open);
+  el("todo-body").hidden = !open;
+  if (!open) return;
+
+  const list = el("todo-list");
+  list.innerHTML =
+    items.length === 0
+      ? `<p class="muted-note">No tasks yet. Add packing items, bookings, things to confirm…</p>`
+      : items
+          .map(
+            (t, i) => `
+      <div class="todo-item${t.done ? " done" : ""}">
+        <label class="todo-check">
+          <input type="checkbox" data-todo-done="${i}" ${t.done ? "checked" : ""} />
+          <span class="todo-text">${escapeHtml(t.text)}</span>
+        </label>
+        <button class="btn icon small" data-del-todo="${i}" title="Remove">✕</button>
+      </div>`
+          )
+          .join("");
+
+  wireTodoEvents();
+}
+
+function wireTodoEvents() {
+  document.querySelectorAll("[data-todo-done]").forEach((cb) => {
+    cb.addEventListener("change", () => {
+      const i = Number(cb.dataset.todoDone);
+      trip.todos[i].done = cb.checked;
+      save();
+      renderTodos();
+    });
+  });
+  document.querySelectorAll("[data-del-todo]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const i = Number(btn.dataset.delTodo);
+      trip.todos.splice(i, 1);
+      save();
+      renderTodos();
+    });
+  });
+}
+
+function addTodo(text) {
+  const clean = (text || "").trim();
+  if (!clean) return;
+  trip.todos.push({ text: clean, done: false });
+  trip.todoOpen = true;
+  save();
+  renderTodos();
+}
+
 /* Build ordered segments of consecutive same-city days. */
 function buildSegments() {
   const segments = [];
@@ -805,6 +896,10 @@ function renderDays() {
       list.insertAdjacentHTML("beforeend", seg.indices.map((i) => dayCardHtml(trip.days[i], i)).join(""));
     }
   });
+
+  // Keep the collapse/expand-all label in sync with current state.
+  const btn = el("collapse-all-btn");
+  if (btn) btn.textContent = trip.days.some((d) => d.open) ? "Collapse all" : "Expand all";
 
   wireDayEvents();
 }
@@ -1004,6 +1099,8 @@ function generateTrip() {
 }
 
 function showPlanner() {
+  el("tab-bar").hidden = false;
+  el("todo-section").hidden = false;
   el("budget-section").hidden = false;
   el("trip-expenses-section").hidden = false;
   el("itinerary-section").hidden = false;
@@ -1013,6 +1110,10 @@ function showPlanner() {
 }
 
 function hidePlanner() {
+  el("tab-bar").hidden = true;
+  el("tab-dashboard").hidden = true;
+  el("tab-itinerary").hidden = true;
+  el("todo-section").hidden = true;
   el("budget-section").hidden = true;
   el("trip-expenses-section").hidden = true;
   el("itinerary-section").hidden = true;
@@ -1168,6 +1269,43 @@ function init() {
     renderTripExpenses();
   });
 
+  // To-do: collapse/expand + add
+  el("todo-toggle").addEventListener("click", () => {
+    trip.todoOpen = !(trip.todoOpen !== false);
+    save();
+    renderTodos();
+  });
+  el("add-todo-btn").addEventListener("click", () => {
+    addTodo(el("new-todo").value);
+    el("new-todo").value = "";
+  });
+  el("new-todo").addEventListener("keydown", (e) => {
+    if (e.key === "Enter") {
+      addTodo(el("new-todo").value);
+      el("new-todo").value = "";
+    }
+  });
+
+  // Tabs
+  document.querySelectorAll(".tab-btn").forEach((b) => {
+    b.addEventListener("click", () => setTab(b.dataset.tab));
+  });
+
+  // Collapse / expand all days + city groups
+  el("collapse-all-btn").addEventListener("click", () => {
+    // If any day is open, collapse everything; otherwise expand everything.
+    const anyOpen = trip.days.some((d) => d.open);
+    trip.days.forEach((d) => (d.open = !anyOpen));
+    buildSegments().forEach((seg) => {
+      if (seg.city && seg.indices.length > 1) {
+        trip.groupsOpen[trip.days[seg.indices[0]].date] = !anyOpen;
+      }
+    });
+    el("collapse-all-btn").textContent = anyOpen ? "Expand all" : "Collapse all";
+    save();
+    renderDays();
+  });
+
   // Toolbar: trips
   el("trip-select").addEventListener("change", (e) => {
     setActiveTrip(e.target.value);
@@ -1203,19 +1341,32 @@ function init() {
     e.target.value = "";
   });
   el("print-btn").addEventListener("click", () => {
-    // Temporarily expand collapsed sections so everything prints, then restore.
-    const prev = { b: trip.budgetOpen, c: trip.cityBreakdownOpen, t: trip.tripExpensesOpen };
+    // Temporarily expand collapsed sections and reveal BOTH tab panels so the
+    // whole trip prints, regardless of which tab is active. Then restore.
+    const prev = {
+      b: trip.budgetOpen, c: trip.cityBreakdownOpen,
+      t: trip.tripExpensesOpen, td: trip.todoOpen,
+    };
     trip.budgetOpen = true;
     trip.cityBreakdownOpen = true;
     trip.tripExpensesOpen = true;
+    trip.todoOpen = true;
+    renderTodos();
     renderBudget();
     renderTripExpenses();
+    // Force both panels visible for the print.
+    el("tab-dashboard").hidden = false;
+    el("tab-itinerary").hidden = false;
     window.print();
+    // Restore collapse states and tab visibility.
     trip.budgetOpen = prev.b;
     trip.cityBreakdownOpen = prev.c;
     trip.tripExpensesOpen = prev.t;
+    trip.todoOpen = prev.td;
+    renderTodos();
     renderBudget();
     renderTripExpenses();
+    renderTabs();
   });
 
   // Load store (or create a first empty trip)
