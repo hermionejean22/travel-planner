@@ -1177,6 +1177,108 @@ function switchToActive() {
   ensureRates();
 }
 
+/* ---------- Share (link + QR) ---------- */
+
+// Rough cap on how much a QR code / URL can comfortably hold. Above this we
+// still show the link, but warn that the QR may be unscannable and suggest
+// Export/Import instead.
+const SHARE_QR_LIMIT = 1800;
+
+async function openShareModal() {
+  const overlay = el("share-overlay");
+  const status = el("share-status");
+  const holder = el("qr-holder");
+  holder.innerHTML = "";
+  status.textContent = "Building link…";
+  overlay.hidden = false;
+
+  let url;
+  try {
+    // Share a copy of the active trip, tagged with its name.
+    url = await TripShare.buildShareUrl({ ...trip });
+  } catch (e) {
+    status.textContent = "Couldn't build a share link: " + e.message;
+    return;
+  }
+
+  el("share-url").value = url;
+
+  if (url.length > SHARE_QR_LIMIT) {
+    status.textContent =
+      `This trip is large (${url.length} characters), so the QR code may be hard to scan. ` +
+      `You can still copy the link, or use Export/Import for big trips.`;
+  } else {
+    status.textContent = `Link ready (${url.length} characters).`;
+  }
+
+  renderQr(holder, url);
+}
+
+function renderQr(holder, url) {
+  // Preferred: the vendored qrcode-generator library (global `qrcode`).
+  if (typeof qrcode === "function") {
+    try {
+      // typeNumber 0 = auto-size; "M" = medium error correction.
+      const qr = qrcode(0, "M");
+      qr.addData(url);
+      qr.make();
+      holder.innerHTML = qr.createImgTag(5, 8); // cell size, margin
+      const img = holder.querySelector("img");
+      if (img) {
+        img.alt = "QR code for this trip";
+        img.style.width = "220px";
+        img.style.height = "220px";
+      }
+      return;
+    } catch (e) {
+      console.warn("QR lib failed, falling back", e);
+    }
+  }
+  // Fallback: a server-rendered QR image (needs internet). If the trip is too
+  // large for the image API too, the user still has the copyable link.
+  const api = "https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=" + encodeURIComponent(url);
+  holder.innerHTML = `<img src="${api}" alt="QR code for this trip" width="220" height="220" />`;
+}
+
+function closeShareModal() {
+  el("share-overlay").hidden = true;
+}
+
+async function copyShareLink() {
+  const input = el("share-url");
+  const status = el("share-status");
+  try {
+    await navigator.clipboard.writeText(input.value);
+    status.textContent = "Link copied to clipboard.";
+  } catch (e) {
+    // Fallback for browsers without clipboard permission.
+    input.select();
+    document.execCommand("copy");
+    status.textContent = "Link copied.";
+  }
+}
+
+/* Handle an incoming shared trip in the URL (#trip=...). Called at startup. */
+async function handleIncomingShare() {
+  const incoming = await TripShare.readIncomingTrip();
+  if (!incoming) return false;
+  TripShare.clearShareHash();
+
+  if (incoming.__error) {
+    alert("This share link couldn't be opened: " + incoming.__error);
+    return false;
+  }
+
+  const name = incoming.name || "Shared trip";
+  if (!confirm(`Add the shared trip "${name}" to this device?`)) return false;
+
+  migrateTrip(incoming); // ensure all fields exist
+  const id = uid();
+  store.trips[id] = incoming;
+  setActiveTrip(id);
+  return true;
+}
+
 /* ---------- Export / Import / Print ---------- */
 
 function exportData() {
@@ -1333,6 +1435,14 @@ function init() {
     applyBackground();
   });
 
+  // Toolbar: share
+  el("share-btn").addEventListener("click", openShareModal);
+  el("share-close").addEventListener("click", closeShareModal);
+  el("copy-link-btn").addEventListener("click", copyShareLink);
+  el("share-overlay").addEventListener("click", (e) => {
+    if (e.target === el("share-overlay")) closeShareModal(); // click backdrop to close
+  });
+
   // Toolbar: data
   el("export-btn").addEventListener("click", exportData);
   el("import-btn").addEventListener("click", () => el("import-file").click());
@@ -1377,13 +1487,22 @@ function init() {
   }
   trip = store.trips[store.activeId];
 
-  applyBackground();
-  renderToolbar();
-  if (trip.startDate && trip.endDate && trip.days.length) {
-    showPlanner();
-    renderAll();
-  }
-  ensureRates();
+  // If the page was opened from a share link, offer to import that trip.
+  // This runs async; it may switch the active trip before first render.
+  handleIncomingShare()
+    .catch((e) => console.warn("share import failed", e))
+    .finally(() => {
+      trip = store.trips[store.activeId];
+      applyBackground();
+      renderToolbar();
+      if (trip.startDate && trip.endDate && trip.days.length) {
+        showPlanner();
+        renderAll();
+      } else {
+        hidePlanner();
+      }
+      ensureRates();
+    });
 }
 
 document.addEventListener("DOMContentLoaded", init);

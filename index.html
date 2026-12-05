@@ -33,6 +33,7 @@
           Background
           <select id="bg-theme"></select>
         </label>
+        <button id="share-btn" class="btn small primary">Share / QR</button>
         <button id="export-btn" class="btn small">Export</button>
         <button id="import-btn" class="btn small">Import</button>
         <input type="file" id="import-file" accept="application/json" hidden />
@@ -171,6 +172,26 @@
     </div><!-- /#tab-itinerary -->
   </main>
 
+  <!-- Share modal -->
+  <div id="share-overlay" class="modal-overlay" hidden>
+    <div class="modal">
+      <button id="share-close" class="modal-close" title="Close">✕</button>
+      <h2>Share this trip</h2>
+      <p class="muted-note">Scan the QR code with your phone's camera, or copy the link. Opening it will add this trip to the planner on that device. It's a snapshot (not live sync) — re-share to send updates.</p>
+      <div id="qr-holder" class="qr-holder"></div>
+      <div class="share-link-row">
+        <input type="text" id="share-url" readonly />
+        <button id="copy-link-btn" class="btn">Copy</button>
+      </div>
+      <p id="share-status" class="muted-note"></p>
+    </div>
+  </div>
+
+  <!-- Tiny MIT QR generator (qrcode-generator by Kazuhiko Arase), pinned.
+       Loaded from a CDN; if it fails, sharing still works via the link +
+       an image-based QR fallback handled in app.js. -->
+  <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
+  <script src="share.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

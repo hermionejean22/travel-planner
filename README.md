@@ -39,6 +39,10 @@ accommodation and expenses, and track it all against an overall budget.
   other currencies are converted using live rates from
   [open.er-api.com](https://open.er-api.com) (cached for 12h, graceful fallback
   when offline).
+- **Share to another device (link + QR)** — generate a QR code / link that
+  encodes the current trip. Scan or open it on your phone to add that trip
+  there. Uses gzip compression (with a plain fallback) to keep links short;
+  it's a snapshot, not live sync.
 - **Export / import** — back up all trips to a JSON file and restore them.
 - **Print / PDF** — a print-friendly view of the current trip.
 - **Background themes** — pick from several light and dark background colours
@@ -62,6 +66,7 @@ cd travel-planner
 | `index.html` | Page structure                                     |
 | `styles.css` | Styling (incl. print stylesheet)                   |
 | `app.js`     | Trips, currency/FX, budget, itinerary, and the UI  |
+| `share.js`   | Encode/decode a trip into a shareable URL fragment |
 
 ## Notes
 

@@ -417,3 +417,53 @@ body.theme-dark input[type="date"]::-webkit-calendar-picker-indicator { filter: 
   #tab-dashboard, #tab-itinerary,
   #tab-dashboard[hidden], #tab-itinerary[hidden] { display: block !important; }
 }
+
+/* ---- Share modal ---- */
+.modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.5);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  z-index: 1000;
+}
+.modal {
+  position: relative;
+  background: var(--card);
+  color: var(--ink);
+  border-radius: var(--radius);
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.3);
+  padding: 1.5rem;
+  max-width: 420px;
+  width: 100%;
+  text-align: center;
+}
+.modal h2 { margin-top: 0; }
+.modal-close {
+  position: absolute;
+  top: 0.6rem;
+  right: 0.6rem;
+  border: none;
+  background: transparent;
+  font-size: 1.1rem;
+  color: var(--muted);
+  cursor: pointer;
+  padding: 0.25rem 0.5rem;
+}
+.modal-close:hover { color: var(--bad); }
+.qr-holder {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 220px;
+  margin: 1rem 0;
+}
+.qr-holder img { image-rendering: pixelated; background: #fff; padding: 8px; border-radius: 8px; }
+.share-link-row { display: flex; gap: 0.5rem; }
+.share-link-row input { flex: 1; font-size: 0.8rem; }
+
+@media print {
+  .modal-overlay { display: none !important; }
+}
